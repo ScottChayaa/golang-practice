@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"golang-practice/internal/service"
@@ -19,7 +20,7 @@ func NewRouter() *gin.Engine {
 		})
 	})
 
-	router.GET("/api/demo", demo)
+	router.GET("/api/demo", demo2)
 
 	router.GET("/api/cumulative", getCumulative)
 
@@ -28,10 +29,11 @@ func NewRouter() *gin.Engine {
 
 func demo(c *gin.Context) {
 	// Intialized with values
-	var x [5]int = [5]int{10, 20, 30, 40, 50}
+	var x [5]int = [...]int{10, 20, 30, 40, 50}
 	// x := [5]int {10, 20, 30, 40, 50}
-	// Partial assignment
-	// var y [5]int = [5]int{10, 20, 30}
+
+	// var y [3]string = [3]string{"Hello", "World", "!"}
+
 	var total float64 = 0
 	for i := 0; i < len(x); i++ {
 		total += float64(x[i])
@@ -41,6 +43,22 @@ func demo(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": result,
+	})
+}
+
+func demo2(c *gin.Context) {
+	arr := [5]float64{1, 33, 3, 4, 22}
+	slice1 := arr[1 : len(arr)-2] // Slicing the array
+	slice2 := append(slice1, 4, 5)
+	slice3 := make([]float64, len(slice2))
+	copy(slice3, slice2)               // Copying the slice
+	slice4 := slices.Delete(slice3, 2) // 刪除索引範圍 [2, 3)，也就是只刪除索引 2
+
+	c.JSON(http.StatusOK, gin.H{
+		"slice1": slice1,
+		"slice2": slice2,
+		"slice3": slice3,
+		"slice4": slice4,
 	})
 }
 
