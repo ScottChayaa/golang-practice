@@ -21,6 +21,7 @@ func NewRouter() *gin.Engine {
 	router.GET("/api/demo/ary2", demo.Ary2)
 	router.GET("/api/demo/map1", demo.Map1)
 	router.GET("/api/demo/map2", demo.Map2)
+	router.GET("/api/demo/map3", demo.Map3)
 	router.GET("/api/demo/if-else", demo.IfElse)
 	router.GET("/api/demo/switch", demo.Switch)
 

@@ -1,8 +1,11 @@
 package demo
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
+	"sort"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -39,5 +42,46 @@ func Map2(c *gin.Context) {
 		"afterDelete":        mp,
 		"lengthBeforeDelete": lengthBeforeDelete,
 		"lengthAfterDelete":  len(mp),
+	})
+}
+
+// Map3 示範將函式存入 map 並依 key 呼叫。
+// rangeResult 使用未排序的 map 迭代順序；sortedResult 則先排序 keys，確保輸出順序固定。
+func Map3(c *gin.Context) {
+	var operation = make(map[string]func(a, b int) int)
+	operation["add"] = func(a, b int) int {
+		return a + b
+	}
+	operation["minus"] = func(a, b int) int {
+		return a - b
+	}
+	operation["multiply"] = func(a, b int) int {
+		return a * b
+	}
+	operation["divide"] = func(a, b int) int {
+		return a / b
+	}
+
+	// rangeResult 使用未排序的 map 迭代順序
+	rangeResults := make([]string, 0, len(operation))
+	for k, operationFunc := range operation {
+		rangeResults = append(rangeResults, fmt.Sprintf("%s(3,9) = %d \n", k, operationFunc(3, 9)))
+	}
+
+	// sortedResult 先排序 keys，確保輸出順序固定
+	keys := make([]string, 0, len(operation))
+	for k := range operation {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	sortedResults := make([]string, 0, len(keys))
+	for _, k := range keys {
+		sortedResults = append(sortedResults, fmt.Sprintf("%s(3,9) = %d \n", k, operation[k](3, 9)))
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"rangeResult":  strings.Join(rangeResults, ""),
+		"sortedResult": strings.Join(sortedResults, ""),
 	})
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,6 +112,44 @@ func TestDemoRoutes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMap3UsesSortedKeys(t *testing.T) {
+	router := NewRouter()
+	request := httptest.NewRequest(http.MethodGet, "/api/demo/map3", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, response.Code)
+	}
+
+	var body struct {
+		RangeResult  string `json:"rangeResult"`
+		SortedResult string `json:"sortedResult"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+
+	want := "add(3,9) = 12 \n" +
+		"divide(3,9) = 0 \n" +
+		"minus(3,9) = -6 \n" +
+		"multiply(3,9) = 27 \n"
+	if body.SortedResult != want {
+		t.Fatalf("expected sorted result %q, got %q", want, body.SortedResult)
+	}
+
+	for _, result := range []string{
+		"add(3,9) = 12 \n",
+		"divide(3,9) = 0 \n",
+		"minus(3,9) = -6 \n",
+		"multiply(3,9) = 27 \n",
+	} {
+		if !strings.Contains(body.RangeResult, result) {
+			t.Errorf("expected range result to contain %q, got %q", result, body.RangeResult)
+		}
 	}
 }
 
