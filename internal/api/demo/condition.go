@@ -3,6 +3,8 @@ package demo
 import (
 	"net/http"
 
+	"golang-practice/internal/api/response"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -17,7 +19,7 @@ type switchQuery struct {
 func IfElse(c *gin.Context) {
 	var query ifElseQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "score must be an integer between 0 and 100"})
+		response.InvalidQuery(c, err, query)
 		return
 	}
 
@@ -45,7 +47,7 @@ func IfElse(c *gin.Context) {
 func Switch(c *gin.Context) {
 	var query switchQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be an integer between 1 and 7"})
+		response.InvalidQuery(c, err, query)
 		return
 	}
 	day := *query.Day
@@ -67,7 +69,12 @@ func Switch(c *gin.Context) {
 	case 7:
 		dayName = "Sunday"
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be an integer between 1 and 7"})
+		response.BadRequest(
+			c,
+			"INVALID_QUERY",
+			"Query parameters are invalid",
+			response.ErrorDetail{Field: "day", Message: "must be between 1 and 7"},
+		)
 		return
 	}
 

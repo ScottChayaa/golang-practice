@@ -4,9 +4,23 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+type apiErrorResponse struct {
+	Error struct {
+		Code    string            `json:"code"`
+		Message string            `json:"message"`
+		Details []apiErrorDetails `json:"details"`
+	} `json:"error"`
+}
+
+type apiErrorDetails struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
 
 func TestCumulativeAPI(t *testing.T) {
 	router := NewRouter()
@@ -45,18 +59,35 @@ func TestCumulativeAPIRejectsInvalidRange(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
-	if response.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, response.Code)
-	}
+	assertAPIError(t, response, "INVALID_RANGE", []apiErrorDetails{
+		{Field: "end", Message: "must be greater than or equal to start"},
+	})
 }
 
 func TestCumulativeAPIRejectsInvalidQuery(t *testing.T) {
 	tests := []struct {
-		path string
+		path    string
+		details []apiErrorDetails
 	}{
-		{path: "/api/cumulative"},
-		{path: "/api/cumulative?start=invalid&end=3"},
-		{path: "/api/cumulative?start=3"},
+		{
+			path: "/api/cumulative",
+			details: []apiErrorDetails{
+				{Field: "start", Message: "is required"},
+				{Field: "end", Message: "is required"},
+			},
+		},
+		{
+			path:    "/api/cumulative?start=invalid&end=3",
+			details: []apiErrorDetails{{Field: "start", Message: "must be an integer"}},
+		},
+		{
+			path:    "/api/cumulative?start=3&end=invalid",
+			details: []apiErrorDetails{{Field: "end", Message: "must be an integer"}},
+		},
+		{
+			path:    "/api/cumulative?start=3",
+			details: []apiErrorDetails{{Field: "end", Message: "is required"}},
+		},
 	}
 
 	for _, test := range tests {
@@ -66,12 +97,7 @@ func TestCumulativeAPIRejectsInvalidQuery(t *testing.T) {
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 
-			if response.Code != http.StatusBadRequest {
-				t.Fatalf("expected status %d, got %d", http.StatusBadRequest, response.Code)
-			}
-			if body := response.Body.String(); !strings.Contains(body, `"error":"start and end must be provided as integers"`) {
-				t.Fatalf("expected query validation error, got %s", body)
-			}
+			assertAPIError(t, response, "INVALID_QUERY", test.details)
 		})
 	}
 }
@@ -182,17 +208,22 @@ func TestConditionalDemoRoutes(t *testing.T) {
 		{
 			path:       "/api/demo/if-else",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"score must be an integer between 0 and 100"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"score"`, `"message":"is required"`},
 		},
 		{
 			path:       "/api/demo/if-else?score=bad",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"score must be an integer between 0 and 100"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"score"`, `"message":"must be an integer"`},
 		},
 		{
 			path:       "/api/demo/if-else?score=101",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"score must be an integer between 0 and 100"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"score"`, `"message":"must be less than or equal to 100"`},
+		},
+		{
+			path:       "/api/demo/if-else?score=-1",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"score"`, `"message":"must be greater than or equal to 0"`},
 		},
 		{
 			path:       "/api/demo/switch?day=1",
@@ -207,17 +238,17 @@ func TestConditionalDemoRoutes(t *testing.T) {
 		{
 			path:       "/api/demo/switch",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"day must be an integer between 1 and 7"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"day"`, `"message":"is required"`},
 		},
 		{
 			path:       "/api/demo/switch?day=invalid",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"day must be an integer between 1 and 7"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"day"`, `"message":"must be an integer"`},
 		},
 		{
 			path:       "/api/demo/switch?day=8",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"day must be an integer between 1 and 7"`},
+			want:       []string{`"code":"INVALID_QUERY"`, `"field":"day"`, `"message":"must be less than or equal to 7"`},
 		},
 	}
 
@@ -238,5 +269,27 @@ func TestConditionalDemoRoutes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func assertAPIError(t *testing.T, response *httptest.ResponseRecorder, code string, details []apiErrorDetails) {
+	t.Helper()
+
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, response.Code)
+	}
+
+	var body apiErrorResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("failed to decode error response: %v", err)
+	}
+	if body.Error.Code != code {
+		t.Errorf("expected error code %q, got %q", code, body.Error.Code)
+	}
+	if body.Error.Message != "Query parameters are invalid" {
+		t.Errorf("expected standard error message, got %q", body.Error.Message)
+	}
+	if !reflect.DeepEqual(body.Error.Details, details) {
+		t.Errorf("expected error details %#v, got %#v", details, body.Error.Details)
 	}
 }
