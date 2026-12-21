@@ -72,3 +72,61 @@ func TestDemoRoutes(t *testing.T) {
 		})
 	}
 }
+
+func TestConditionalDemoRoutes(t *testing.T) {
+	tests := []struct {
+		path       string
+		statusCode int
+		want       []string
+	}{
+		{
+			path:       "/api/demo/if-else?score=85",
+			statusCode: http.StatusOK,
+			want:       []string{`"grade":"B"`, `"passed":true`},
+		},
+		{
+			path:       "/api/demo/if-else?score=59",
+			statusCode: http.StatusOK,
+			want:       []string{`"grade":"F"`, `"passed":false`},
+		},
+		{
+			path:       "/api/demo/if-else?score=101",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"score must be between 0 and 100"`},
+		},
+		{
+			path:       "/api/demo/switch?day=1",
+			statusCode: http.StatusOK,
+			want:       []string{`"dayName":"Monday"`, `"isWeekend":false`},
+		},
+		{
+			path:       "/api/demo/switch?day=6",
+			statusCode: http.StatusOK,
+			want:       []string{`"dayName":"Saturday"`, `"isWeekend":true`},
+		},
+		{
+			path:       "/api/demo/switch?day=8",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"day must be between 1 and 7"`},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			router := NewRouter()
+			request := httptest.NewRequest(http.MethodGet, test.path, nil)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != test.statusCode {
+				t.Fatalf("expected status %d, got %d", test.statusCode, response.Code)
+			}
+			body := response.Body.String()
+			for _, want := range test.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("expected %q in response, got %s", want, body)
+				}
+			}
+		})
+	}
+}
