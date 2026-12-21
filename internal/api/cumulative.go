@@ -2,25 +2,24 @@ package api
 
 import (
 	"net/http"
-	"strconv"
 
 	"golang-practice/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-func getCumulative(c *gin.Context) {
-	start, err := strconv.Atoi(c.Query("start"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "start must be an integer"})
-		return
-	}
+type cumulativeQuery struct {
+	Start *int `form:"start" binding:"required"`
+	End   *int `form:"end" binding:"required"`
+}
 
-	end, err := strconv.Atoi(c.Query("end"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "end must be an integer"})
+func getCumulative(c *gin.Context) {
+	var query cumulativeQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "start and end must be provided as integers"})
 		return
 	}
+	start, end := *query.Start, *query.End
 	if start > end {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "start must be less than or equal to end"})
 		return

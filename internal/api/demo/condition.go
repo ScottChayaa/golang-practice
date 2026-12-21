@@ -2,22 +2,26 @@ package demo
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
+type ifElseQuery struct {
+	Score *int `form:"score" binding:"required,gte=0,lte=100"`
+}
+
+type switchQuery struct {
+	Day *int `form:"day" binding:"required,gte=1,lte=7"`
+}
+
 func IfElse(c *gin.Context) {
-	score, err := strconv.Atoi(c.Query("score"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "score must be an integer"})
-		return
-	}
-	if score < 0 || score > 100 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "score must be between 0 and 100"})
+	var query ifElseQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "score must be an integer between 0 and 100"})
 		return
 	}
 
+	score := *query.Score
 	var grade string
 	if score >= 90 {
 		grade = "A"
@@ -39,11 +43,12 @@ func IfElse(c *gin.Context) {
 }
 
 func Switch(c *gin.Context) {
-	day, err := strconv.Atoi(c.Query("day"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be an integer"})
+	var query switchQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be an integer between 1 and 7"})
 		return
 	}
+	day := *query.Day
 
 	var dayName string
 	switch day {
@@ -62,7 +67,7 @@ func Switch(c *gin.Context) {
 	case 7:
 		dayName = "Sunday"
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be between 1 and 7"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "day must be an integer between 1 and 7"})
 		return
 	}
 

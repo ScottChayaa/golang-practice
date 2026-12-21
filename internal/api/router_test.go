@@ -22,6 +22,21 @@ func TestCumulativeAPI(t *testing.T) {
 	}
 }
 
+func TestCumulativeAPIAcceptsZeroRange(t *testing.T) {
+	router := NewRouter()
+
+	request := httptest.NewRequest(http.MethodGet, "/api/cumulative?start=0&end=0", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, response.Code)
+	}
+	if body := response.Body.String(); !strings.Contains(body, `"result":0`) {
+		t.Fatalf("expected result 0 in response, got %s", body)
+	}
+}
+
 func TestCumulativeAPIRejectsInvalidRange(t *testing.T) {
 	router := NewRouter()
 
@@ -31,6 +46,32 @@ func TestCumulativeAPIRejectsInvalidRange(t *testing.T) {
 
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, response.Code)
+	}
+}
+
+func TestCumulativeAPIRejectsInvalidQuery(t *testing.T) {
+	tests := []struct {
+		path string
+	}{
+		{path: "/api/cumulative"},
+		{path: "/api/cumulative?start=invalid&end=3"},
+		{path: "/api/cumulative?start=3"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			router := NewRouter()
+			request := httptest.NewRequest(http.MethodGet, test.path, nil)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("expected status %d, got %d", http.StatusBadRequest, response.Code)
+			}
+			if body := response.Body.String(); !strings.Contains(body, `"error":"start and end must be provided as integers"`) {
+				t.Fatalf("expected query validation error, got %s", body)
+			}
+		})
 	}
 }
 
@@ -90,9 +131,29 @@ func TestConditionalDemoRoutes(t *testing.T) {
 			want:       []string{`"grade":"F"`, `"passed":false`},
 		},
 		{
+			path:       "/api/demo/if-else?score=0",
+			statusCode: http.StatusOK,
+			want:       []string{`"grade":"F"`, `"score":0`},
+		},
+		{
+			path:       "/api/demo/if-else?score=100",
+			statusCode: http.StatusOK,
+			want:       []string{`"grade":"A"`, `"passed":true`},
+		},
+		{
+			path:       "/api/demo/if-else",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"score must be an integer between 0 and 100"`},
+		},
+		{
+			path:       "/api/demo/if-else?score=bad",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"score must be an integer between 0 and 100"`},
+		},
+		{
 			path:       "/api/demo/if-else?score=101",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"score must be between 0 and 100"`},
+			want:       []string{`"error":"score must be an integer between 0 and 100"`},
 		},
 		{
 			path:       "/api/demo/switch?day=1",
@@ -105,9 +166,19 @@ func TestConditionalDemoRoutes(t *testing.T) {
 			want:       []string{`"dayName":"Saturday"`, `"isWeekend":true`},
 		},
 		{
+			path:       "/api/demo/switch",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"day must be an integer between 1 and 7"`},
+		},
+		{
+			path:       "/api/demo/switch?day=invalid",
+			statusCode: http.StatusBadRequest,
+			want:       []string{`"error":"day must be an integer between 1 and 7"`},
+		},
+		{
 			path:       "/api/demo/switch?day=8",
 			statusCode: http.StatusBadRequest,
-			want:       []string{`"error":"day must be between 1 and 7"`},
+			want:       []string{`"error":"day must be an integer between 1 and 7"`},
 		},
 	}
 
