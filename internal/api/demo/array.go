@@ -12,8 +12,8 @@ func Ary1(c *gin.Context) {
 	x := [5]int{10, 20, 30, 40, 50}
 
 	var total float64
-	for i := 0; i < len(x); i++ {
-		total += float64(x[i])
+	for _, value := range x {
+		total += float64(value)
 	}
 
 	result := fmt.Sprintf("Average value in arr x = %v", total/float64(len(x)))

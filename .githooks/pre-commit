@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+if ! command -v golangci-lint >/dev/null 2>&1; then
+	echo "找不到 golangci-lint，請先安裝 golangci-lint v2。" >&2
+	exit 1
+fi
+
+echo "執行 golangci-lint..."
+golangci-lint run
+
+echo "檢查 Go 格式..."
+format_diff=$(golangci-lint fmt --diff --color=never)
+if [ -n "$format_diff" ]; then
+	printf '%s\n' "$format_diff"
+	echo "Go 檔案格式不符，請執行 golangci-lint fmt 後重試。" >&2
+	exit 1
+fi
+
+echo "執行 Go tests..."
+go test ./...
