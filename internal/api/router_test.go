@@ -34,13 +34,23 @@ func TestCumulativeAPIRejectsInvalidRange(t *testing.T) {
 	}
 }
 
-func TestArrayDemoRoutes(t *testing.T) {
+func TestDemoRoutes(t *testing.T) {
 	tests := []struct {
 		path string
-		want string
+		want []string
 	}{
-		{path: "/api/demo/ary1", want: `"message":"Average value in arr x = 30"`},
-		{path: "/api/demo/ary2", want: `"slice4":[33,3,5]`},
+		{path: "/api/demo/ary1", want: []string{`"message":"Average value in arr x = 30"`}},
+		{path: "/api/demo/ary2", want: []string{`"slice4":[33,3,5]`}},
+		{path: "/api/demo/map1", want: []string{`"ageOfHeros":{"Dr.Strange":45,"IronMan":30}`}},
+		{
+			path: "/api/demo/map2",
+			want: []string{
+				`"beforeDelete":{"alison":3,"haren":1,"jim":-1,"jimmy":2}`,
+				`"afterDelete":{"alison":3,"haren":1,"jimmy":2}`,
+				`"lengthBeforeDelete":4`,
+				`"lengthAfterDelete":3`,
+			},
+		},
 	}
 
 	for _, test := range tests {
@@ -53,8 +63,11 @@ func TestArrayDemoRoutes(t *testing.T) {
 			if response.Code != http.StatusOK {
 				t.Fatalf("expected status %d, got %d", http.StatusOK, response.Code)
 			}
-			if body := response.Body.String(); !strings.Contains(body, test.want) {
-				t.Fatalf("expected %q in response, got %s", test.want, body)
+			body := response.Body.String()
+			for _, want := range test.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("expected %q in response, got %s", want, body)
+				}
 			}
 		})
 	}
