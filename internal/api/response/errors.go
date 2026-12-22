@@ -99,7 +99,8 @@ func validationDetails(err error, query any, queryValues url.Values, tagName str
 }
 
 func validationMessage(err validator.FieldError) string {
-	switch err.Tag() {
+	tag := err.Tag()
+	switch tag {
 	case "required", "required_if":
 		return "is required"
 	case "gte":

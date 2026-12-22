@@ -1,0 +1,296 @@
+# 先執行 go run . 啟動 server，再點各請求上方的 Send Request
+# 訂單存在記憶體，重新啟動 server 就會清空
+@baseUrl = http://localhost:8080
+
+### 201：完整欄位（每次送出都會產生新的 order_id）
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-{{$timestamp}}",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "delivery_date": "2026-12-24",
+  "product_url": "https://example.com/keyboard",
+  "notes": "Gift wrap",
+  "labels": [
+    "hardware",
+    "office"
+  ]
+}
+
+### 201：只送必填欄位
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-min-{{$timestamp}}",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 409：重複的 order_id（第一次回 201，再送一次才會回 409）
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-duplicate",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 required：缺少所有必填欄位
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{}
+
+### 400 notblank：名稱只有空白，兩個欄位會一起回報
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "   ",
+  "customer_name": "   ",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 trimmin=3：前後空白不算字數
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": " a ",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 email / e164：信箱與電話格式錯誤
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "not-an-email",
+  "customer_phone": "0912345678",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 gte / gt：數量與單價太小
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 0,
+  "unit_price": 0,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 lte：數量與單價太大
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 10001,
+  "unit_price": 1000001,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 oneof：不在允許清單內
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "EUR",
+  "status": "unknown"
+}
+
+### 400 required_if：status 是 shipped 時必須有 delivery_date
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "shipped"
+}
+
+### 400 datetime：日期格式錯誤
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "delivery_date": "24/12/2026"
+}
+
+### 400 http_url：只接受 http 或 https
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "product_url": "ftp://example.com"
+}
+
+### 400 max=5：labels 太多個
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "labels": [
+    "a1",
+    "b2",
+    "c3",
+    "d4",
+    "e5",
+    "f6"
+  ]
+}
+
+### 400 unique：labels 重複
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "labels": [
+    "office",
+    "office"
+  ]
+}
+
+### 400 dive,min=2：檢查 labels 的每個元素，錯誤欄位是 labels[1]
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": 2,
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending",
+  "labels": [
+    "office",
+    "x"
+  ]
+}
+
+### 400 型別錯誤：quantity 應該是整數
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "order_id": "order-1",
+  "product_name": "Keyboard",
+  "customer_name": "Taylor Swift",
+  "customer_email": "taylor@example.com",
+  "customer_phone": "+12025550123",
+  "quantity": "two",
+  "unit_price": 99.95,
+  "currency": "USD",
+  "status": "pending"
+}
+
+### 400 JSON 格式錯誤
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{"order_id":
