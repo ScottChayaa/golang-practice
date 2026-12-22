@@ -1,6 +1,7 @@
 package response
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -28,11 +29,23 @@ type errorResponse struct {
 }
 
 func BadRequest(c *gin.Context, code, message string, details ...ErrorDetail) {
+	writeError(c, http.StatusBadRequest, code, message, details...)
+}
+
+func Conflict(c *gin.Context, code, message string, details ...ErrorDetail) {
+	writeError(c, http.StatusConflict, code, message, details...)
+}
+
+func InternalError(c *gin.Context, message string) {
+	writeError(c, http.StatusInternalServerError, "INTERNAL_ERROR", message)
+}
+
+func writeError(c *gin.Context, status int, code, message string, details ...ErrorDetail) {
 	if details == nil {
 		details = []ErrorDetail{}
 	}
 
-	c.AbortWithStatusJSON(http.StatusBadRequest, errorResponse{
+	c.AbortWithStatusJSON(status, errorResponse{
 		Error: errorBody{
 			Code:    code,
 			Message: message,
@@ -42,7 +55,7 @@ func BadRequest(c *gin.Context, code, message string, details ...ErrorDetail) {
 }
 
 func InvalidQuery(c *gin.Context, err error, query any) {
-	details := validationDetails(err, query, c.Request.URL.Query())
+	details := validationDetails(err, query, c.Request.URL.Query(), "form")
 	if len(details) == 0 {
 		details = []ErrorDetail{{Field: "query", Message: "contains an invalid value"}}
 	}
@@ -50,12 +63,26 @@ func InvalidQuery(c *gin.Context, err error, query any) {
 	BadRequest(c, "INVALID_QUERY", "Query parameters are invalid", details...)
 }
 
-func validationDetails(err error, query any, queryValues url.Values) []ErrorDetail {
+func InvalidBody(c *gin.Context, err error, body any) {
+	details := validationDetails(err, body, nil, "json")
+	if len(details) == 0 {
+		if typeError, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && typeError.Field != "" {
+			details = []ErrorDetail{{Field: typeError.Field, Message: "has an invalid type"}}
+		}
+	}
+	if len(details) == 0 {
+		details = []ErrorDetail{{Field: "body", Message: "contains invalid JSON or values"}}
+	}
+
+	BadRequest(c, "INVALID_BODY", "Request body is invalid", details...)
+}
+
+func validationDetails(err error, query any, queryValues url.Values, tagName string) []ErrorDetail {
 	if validationErrors, ok := errors.AsType[validator.ValidationErrors](err); ok {
 		details := make([]ErrorDetail, 0, len(validationErrors))
 		for _, validationError := range validationErrors {
 			details = append(details, ErrorDetail{
-				Field:   formFieldName(query, validationError.StructField()),
+				Field:   structFieldName(query, validationError.StructField(), tagName),
 				Message: validationMessage(validationError),
 			})
 		}
@@ -73,7 +100,7 @@ func validationDetails(err error, query any, queryValues url.Values) []ErrorDeta
 
 func validationMessage(err validator.FieldError) string {
 	switch err.Tag() {
-	case "required":
+	case "required", "required_if":
 		return "is required"
 	case "gte":
 		return "must be greater than or equal to " + err.Param()
@@ -83,6 +110,22 @@ func validationMessage(err validator.FieldError) string {
 		return "must be less than or equal to " + err.Param()
 	case "lt":
 		return "must be less than " + err.Param()
+	case "notblank":
+		return "must not be blank"
+	case "min", "trimmin":
+		return "must have at least " + err.Param()
+	case "max":
+		return "must have at most " + err.Param()
+	case "unique":
+		return "must not contain duplicates"
+	case "email":
+		return "must be a valid email address"
+	case "url", "http_url":
+		return "must be a valid URL"
+	case "datetime":
+		return "must match the date format " + err.Param()
+	case "e164":
+		return "must be a valid international phone number"
 	case "oneof":
 		return "must be one of the allowed values"
 	default:
@@ -90,13 +133,13 @@ func validationMessage(err validator.FieldError) string {
 	}
 }
 
-func formFieldName(query any, structField string) string {
+func structFieldName(query any, structField, tagName string) string {
 	field, ok := queryField(query, structField)
 	if !ok {
 		return strings.ToLower(structField)
 	}
 
-	name, _, _ := strings.Cut(field.Tag.Get("form"), ",")
+	name, _, _ := strings.Cut(field.Tag.Get(tagName), ",")
 	if name == "" || name == "-" {
 		return strings.ToLower(structField)
 	}
@@ -124,7 +167,7 @@ func invalidIntegerField(query any, numberError *strconv.NumError, queryValues u
 			continue
 		}
 
-		name := formFieldName(query, field.Name)
+		name := structFieldName(query, field.Name, "form")
 		if numberError.Func == "ParseInt" && queryValues.Get(name) == numberError.Num {
 			return name
 		}
